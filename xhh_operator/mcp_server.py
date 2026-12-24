@@ -168,6 +168,47 @@ def create_server(*, port=8001):
             dry_run=dry_run,
         )
 
+    @server.tool(name="list_drafts", annotations=readonly)
+    async def list_drafts(offset: StrictInt = 0) -> dict:
+        """列出本人草稿，每页 40 条。用返回的 next_offset 翻页。"""
+        return await call("list_drafts", offset)
+
+    @server.tool(name="get_draft", annotations=readonly)
+    async def get_draft(link_id: str, offset: StrictInt = 0) -> dict:
+        """读取本人草稿正文及修改时间。offset 使用该草稿所在页的偏移量。"""
+        return await call("get_draft", link_id, offset)
+
+    @server.tool(
+        name="update_draft",
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True
+        ),
+    )
+    async def update_draft(
+        link_id: str,
+        title: str,
+        content: str,
+        expected_modify_at: StrictInt,
+        images: list[str],
+        communities: list[str],
+        tags: list[str],
+        offset: StrictInt = 0,
+        dry_run: bool = True,
+    ) -> dict:
+        """全量替换本人文章或图文草稿，绝不发布。先读取并核对 modify_at，默认预览。必须显式传入全部本地图片、社区、标签，空列表表示清空，图文无社区时使用平台默认社区。结果未知请勿重试。"""
+        return await call(
+            "update_draft",
+            link_id,
+            title,
+            content,
+            expected_modify_at,
+            images=images,
+            communities=communities,
+            tags=tags,
+            offset=offset,
+            dry_run=dry_run,
+        )
+
     @server.tool(name="publish_article", annotations=writing)
     async def publish_article(
         title: str,

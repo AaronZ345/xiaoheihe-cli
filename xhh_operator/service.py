@@ -324,6 +324,98 @@ class Operator:
             params={"userid": user, "offset": offset, "limit": limit},
         )
 
+    async def list_drafts(self, offset=0):
+        if offset < 0 or offset % 40:
+            raise ValueError("草稿偏移量必须为 40 的非负整数倍。")
+        user = await self.require_account()
+        response = await self.api.request(
+            "/bbs/app/link/drafts", params={"offset": offset, "limit": 40, "no_more": False}
+        )
+        data = response.get("result")
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("links"), list)
+            or type(data.get("total_page")) is not int
+        ):
+            raise ProtocolError("草稿列表格式异常。")
+        drafts = []
+        for row in data["links"]:
+            if (
+                not isinstance(row, dict)
+                or str(row.get("userid")) != user
+                or str(row.get("draft")) != "1"
+                or not link_id(row)
+            ):
+                raise OperatorError("无法确认本人草稿身份。", "ownership")
+            drafts.append(
+                {
+                    **{
+                        k: row.get(k)
+                        for k in ("title", "modify_at", "link_tag", "has_video", "create_at")
+                    },
+                    "link_id": link_id(row),
+                }
+            )
+        more = offset // 40 + 1 < data["total_page"]
+        if more and not drafts:
+            raise ProtocolError("草稿分页不完整。")
+        return {"drafts": drafts, "next_offset": offset + 40 if more else None}
+
+    async def get_draft(self, link_id_value, offset=0):
+        target = identifier(link_id_value)
+        matches = [r for r in (await self.list_drafts(offset))["drafts"] if r["link_id"] == target]
+        if len(matches) != 1:
+            raise OperatorError("当前页未找到唯一匹配的草稿，请刷新列表。", "draft_missing")
+        info = await self.edit_info(target)
+        data = info.get("result")
+        row = data.get("link") if isinstance(data, dict) else None
+        if (
+            not isinstance(row, dict)
+            or link_id(row) != target
+            or str(row.get("userid")) != self.session["user_id"]
+        ):
+            raise OperatorError("草稿 ID 或作者不匹配。", "ownership")
+        return {
+            **matches[0],
+            **{
+                k: row[k]
+                for k in ("title", "text", "imgs", "topics", "hashtags", "link_tag", "has_video")
+                if k in row
+            },
+        }
+
+    async def update_draft(
+        self,
+        link_id_value,
+        title,
+        content,
+        expected_modify_at,
+        *,
+        offset=0,
+        dry_run=True,
+        images=(),
+        communities=(),
+        tags=(),
+    ):
+        row = await self.get_draft(link_id_value, offset)
+        if str(row["modify_at"]) != str(expected_modify_at):
+            raise OperatorError("草稿已变化，请重新读取。", "conflict")
+        if row["has_video"] or str(row["link_tag"]) not in ("11", "21", "27", "28"):
+            raise OperatorError("暂不支持此草稿类型。", "unsupported")
+        kind = "image_text" if str(row["link_tag"]) in ("27", "28") else "article"
+        return await self.write_post(
+            title,
+            content,
+            postid=row["link_id"],
+            post_kind=kind,
+            draft=True,
+            dry_run=dry_run,
+            images=images,
+            communities=communities,
+            hashtags=tags,
+            tag=int(row["link_tag"]),
+        )
+
     async def edit_info(self, postid):
         await self.require_account()
         return await self.api.request(
@@ -532,7 +624,22 @@ class Operator:
         from .media import same_asset
 
         title = form["title"]
-        receipt = await self.api.request(endpoint, form=form, extra=workshop_params)
+        try:
+            receipt = await self.api.request(endpoint, form=form, extra=workshop_params)
+        except OperatorError as exc:
+            if not draft or exc.code not in ("draft_unknown", "network", "upstream", "protocol"):
+                raise
+            return {
+                "accepted": None,
+                "verified": False,
+                "is_draft": True,
+                "link_id": postid,
+                "outcome": "unknown",
+                "reason": exc.code,
+                "upstream_code": getattr(exc, "upstream_code", None),
+                "upstream_status": getattr(exc, "upstream_status", None),
+                "message": "写入结果未知。请使用 list_drafts 和 get_draft 核实，请勿自动重试。",
+            }
         result = {
             "accepted": True,
             "is_draft": draft,

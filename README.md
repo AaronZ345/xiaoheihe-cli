@@ -22,7 +22,7 @@
 | 视频 | 本地视频上传、自动或指定封面、正式发布；视频默认仅预览 |
 | 评论与回复 | 文字和图片评论；按 ID 或完整正文定位目标，重复正文不自动选择 |
 | 批量与导出 | 评论分页、批量帖子、创作者数据、JSON／表格／CSV、文件输出 |
-| 助手接入 | 18 个 MCP 工具、Agent Skill、ChatGPT Dots、本地诊断与 REST 服务 |
+| 助手接入 | 21 个 MCP 工具、Agent Skill、ChatGPT Dots、本地诊断与 REST 服务 |
 | 浏览器登录 | macOS／Windows／Linux 的 Chrome、Edge、Chromium、Brave、Vivaldi、Opera、Firefox；macOS Safari、macOS／Windows Arc；支持便携程序和自定义路径 |
 
 ## 安装
@@ -138,7 +138,7 @@ xiaoheihe-cli login --browser safari
 |---|---|
 | [命令参考](docs/cli.md) | 查询、编辑、媒体、兼容命令和输出格式 |
 | [浏览器登录](docs/browser-login.md) | 引擎、安装、独立登录窗口和自定义路径 |
-| [MCP](docs/MCP.md) | 18 个工具与 stdio／Streamable HTTP 配置 |
+| [MCP](docs/MCP.md) | 21 个工具与 stdio／Streamable HTTP 配置 |
 | [SDK、REST 与 Docker](docs/integrations.md) | 接口调用和本地部署 |
 | [接口契约](docs/api-contract.md) | 平台字段、分页、上传和签名 |
 | [兼容性](docs/COMPATIBILITY.md) | 浏览器及系统测试范围 |
@@ -151,4 +151,4 @@ xiaoheihe-cli login --browser safari
 
 ## 致谢
 
-Built on [opxqo/xiaoheihe-cli](https://github.com/opxqo/xiaoheihe-cli), with earlier work by [@tlkppm](https://github.com/tlkppm). 感谢原作者及维护者的开源贡献。
+[原项目与贡献者](docs/credits.md)

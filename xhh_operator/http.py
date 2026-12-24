@@ -118,5 +118,13 @@ class HeyboxAPI:
             raise OperatorError(
                 "小黑盒要求验证码，请通过 xiaoheihe login --browser 完成验证。", "captcha", 4
             )
+        if path == "/bbs/app/api/link/post" and form and form.get("draft") == "1":
+            error = OperatorError("草稿提交未获成功确认。", "draft_unknown")
+            code = data.get("code")
+            error.upstream_code = code if type(code) is int and abs(code) < 1000000 else None
+            error.upstream_status = (
+                status if status in ("error", "failed", "fail", "deny", "denied") else "unknown"
+            )
+            raise error
         # Do not echo arbitrary upstream messages that may include session material.
         raise OperatorError("小黑盒拒绝了操作，请检查账号权限、内容及接口兼容性。")

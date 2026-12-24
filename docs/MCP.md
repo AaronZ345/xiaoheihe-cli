@@ -68,3 +68,10 @@ xiaoheihe-cli mcp --transport streamable-http --port 8001
 图文和文章默认 `draft=true`，公开发布设 `draft=false`。平台不支持视频草稿，视频默认 `draft=false` 但仍默认预览；正式提交需要明确的 `dry_run=false`。评论和个人评测会对外生效，调用前须有用户对应内容的授权。
 
 `accepted=true` 不等于回读成功；只有 `verified=true` 才表示核验通过。验证码、认证、限流、分页或上传异常时停止，不自动重复写入。各接口与 CLI 使用同一操作层。
+
+## 本地草稿管理
+
+- `list_drafts` 返回本人草稿摘要。按返回的 next_offset 逐页读取。
+- `get_draft` 需要 link_id 和所在页的 offset，返回正文及 modify_at。
+- `update_draft` 使用 expected_modify_at 核对读取时的版本。仅支持文章和图文，全量替换，默认 dry_run=true。显式提供 images、communities、tags。确认预览中的所有图片、社区和标签后才能提交。修改时间检查不能防止检查后产生的并发写入。
+- 草稿提交返回 accepted=null 时，结果未知，先查列表并核对正文，不要重发。
