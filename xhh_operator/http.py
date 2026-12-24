@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .errors import AuthError, OperatorError, ProtocolError
+from .errors import AuthError, DraftOutcomeUnknown, OperatorError, ProtocolError
 from .signing import signed_params
 
 API_BASE = "https://api.xiaoheihe.cn"
@@ -118,5 +118,16 @@ class HeyboxAPI:
             raise OperatorError(
                 "小黑盒要求验证码，请通过 xiaoheihe login --browser 完成验证。", "captcha", 4
             )
+        if path == "/bbs/app/api/link/post" and form and form.get("draft") == "1":
+            if status in ("failed", "fail", "denied", "deny", "error"):
+                # Only expose known, static messages. Other text may contain credentials.
+                if data.get("msg") == "发布功能暂不可用":
+                    raise OperatorError(
+                        "草稿保存失败：发布功能暂不可用。", "publishing_unavailable"
+                    )
+                raise OperatorError("小黑盒返回草稿保存失败。", "draft_rejected")
+            code = data.get("code")
+            safe_code = code if type(code) is int and abs(code) < 1000000 else None
+            raise DraftOutcomeUnknown(upstream_code=safe_code)
         # Do not echo arbitrary upstream messages that may include session material.
         raise OperatorError("小黑盒拒绝了操作，请检查账号权限、内容及接口兼容性。")

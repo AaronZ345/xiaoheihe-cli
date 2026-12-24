@@ -15,3 +15,12 @@ class AuthError(OperatorError):
 class ProtocolError(OperatorError):
     def __init__(self, message="小黑盒接口响应与当前客户端不兼容。"):
         super().__init__(message, "protocol", 5)
+
+
+class DraftOutcomeUnknown(OperatorError):
+    """The draft POST was sent but its outcome could not be established."""
+
+    def __init__(self, reason="unknown_status", upstream_code=None):
+        super().__init__("草稿写入结果未知，请先核对草稿箱，不要重复提交。", "draft_unknown")
+        self.reason = reason
+        self.upstream_code = upstream_code

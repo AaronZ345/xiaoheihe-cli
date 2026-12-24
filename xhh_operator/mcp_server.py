@@ -9,7 +9,7 @@ from mcp.types import ImageContent, ToolAnnotations
 from pydantic import StrictInt
 
 from .auth import identity, login_browser, login_qr
-from .errors import AuthError, OperatorError
+from .errors import AuthError, DraftOutcomeUnknown, OperatorError
 from .http import HeyboxAPI
 from .service import Operator, present_review
 from .session import SessionStore, safe_result
@@ -32,6 +32,16 @@ def create_server(*, port=8001):
             async with Operator() as operator:
                 result = await getattr(operator, method)(*args, **kwargs)
             return safe_result(result)
+        except DraftOutcomeUnknown as error:
+            return {
+                "accepted": None,
+                "verified": False,
+                "is_draft": True,
+                "outcome": "unknown",
+                "reason": error.reason,
+                "upstream_code": error.upstream_code,
+                "message": str(error),
+            }
         except OperatorError as error:
             if error.code == "auth":
                 logging.getLogger(__name__).error("认证失败，操作已停止。")
