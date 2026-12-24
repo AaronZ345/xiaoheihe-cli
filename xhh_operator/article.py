@@ -35,11 +35,11 @@ def semantic_html(value, image_urls=()):
                             content = f"image:{index}"
                             break
                 attributes.append((name, content))
-            self.tokens.append(("start", tag, sorted(attributes)))
+            self.tokens.append(("start", "b" if tag == "strong" else tag, sorted(attributes)))
 
         def handle_endtag(self, tag):
             if tag not in ("img", "br", "hr", "input", "meta", "link"):
-                self.tokens.append(("end", tag))
+                self.tokens.append(("end", "b" if tag == "strong" else tag))
 
         def handle_data(self, data):
             if data:

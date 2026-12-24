@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import re
 from decimal import Decimal, InvalidOperation
 
@@ -434,6 +435,23 @@ class Operator:
             form["hashtags"] = json.dumps(selection["hashtags"], ensure_ascii=False)
         if postid:
             form.update({"edit": "1", "link_id": postid})
+        web_draft = (
+            draft
+            and not postid
+            and template is not None
+            and not media
+            and not communities
+            and not hashtags
+            and tag == 11
+            and os.getenv("XHH_ARTICLE_EDITOR") == "web"
+        )
+        if web_draft:
+            from .web_draft import save_article
+
+            web_receipt, blocks = await save_article(
+                self.session, title, blocks[0]["text"], preview=dry_run
+            )
+            form["text"] = json.dumps(blocks, ensure_ascii=False)
         if dry_run:
             return {
                 "dry_run": True,
@@ -441,6 +459,18 @@ class Operator:
                 "form": form,
                 "uploads": [item.preview() for item in media],
             }
+        if web_draft:
+            if not web_receipt:
+                raise DraftOutcomeUnknown()
+            return await self._verify_post(
+                web_receipt,
+                form,
+                blocks,
+                draft=True,
+                postid=None,
+                readback_attempts=readback_attempts,
+                verify_topics=False,
+            )
         return await self._submit_post(
             form,
             blocks,
@@ -528,16 +558,29 @@ class Operator:
         endpoint="/bbs/app/api/link/post",
         verify_topics=True,
     ):
-        from .article import semantic_html
-        from .media import same_asset
-
-        title = form["title"]
         try:
             receipt = await self.api.request(endpoint, form=form, extra=workshop_params)
         except OperatorError as exc:
             if not draft or exc.code not in ("network", "protocol", "upstream"):
                 raise
             raise DraftOutcomeUnknown(exc.code) from None
+        return await self._verify_post(
+            receipt,
+            form,
+            blocks,
+            draft=draft,
+            postid=postid,
+            readback_attempts=readback_attempts,
+            verify_topics=verify_topics,
+        )
+
+    async def _verify_post(
+        self, receipt, form, blocks, *, draft, postid, readback_attempts, verify_topics
+    ):
+        from .article import semantic_html
+        from .media import same_asset
+
+        title = form["title"]
         result = {
             "accepted": True,
             "is_draft": draft,
@@ -555,9 +598,15 @@ class Operator:
                         else await self.post(result["link_id"])
                     )
                     returned = record.get("result") or {}
-                    returned_link = returned.get("link") or {}
+                    if not isinstance(returned, dict) or not isinstance(returned.get("link"), dict):
+                        raise ProtocolError()
+                    returned_link = returned["link"]
                     try:
                         returned_blocks = json.loads(returned_link.get("text", ""))
+                        if not isinstance(returned_blocks, list) or not all(
+                            isinstance(block, dict) for block in returned_blocks
+                        ):
+                            raise ValueError
                         expected_body = [
                             dict(block) for block in blocks if block.get("type") != "img"
                         ]

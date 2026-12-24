@@ -73,3 +73,9 @@ xiaoheihe-cli mcp --transport streamable-http --port 8001
 
 平台明确返回 `failed` 时，工具会报错。已知提示“发布功能暂不可用”会保留，其他原始消息不会透传。
 如果提交时连接中断、响应无法解析或状态无法识别，工具返回 `accepted=null`、`verified=false`、`outcome="unknown"`。请先在草稿箱核对标题和正文，避免重复提交。
+
+## 使用网页编辑器保存纯文字文章
+
+在 MCP 服务环境中设置 `XHH_ARTICLE_EDITOR=web`，重启后用 `publish_article` 创建草稿。需要已登录的会话和 Playwright 可启动的浏览器。预览也会打开官方编辑器，草稿请求在发出前被拦截。实际保存请指定 `draft=true, dry_run=false`。编辑器可能调整 Markdown 排版，请检查预览。
+
+仅新建默认类型、无图片、无社区和无话题的文章草稿使用网页编辑器。其他类型沿用原接口。两条路径不会自动相互重试。编辑器无法打开、账号或正文不匹配时停止。返回结果不明确时请核对草稿箱。
