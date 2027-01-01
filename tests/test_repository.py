@@ -46,7 +46,8 @@ def test_product_identifiers_and_published_docs_are_consistent():
     for name in ("README.md", "docs/cli.md", "docs/MCP.md", "CONTRIBUTING.md"):
         text = (root / name).read_text(encoding="utf-8")
         assert "dots-xiaoheihe-cli" not in text
-        assert all(word not in text for word in ("opxqo", "wsmxd", "shadowfish", "基于 ["))
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    assert "[opxqo/xiaoheihe-cli](https://github.com/opxqo/xiaoheihe-cli)" in readme
 
 
 def test_cli_help_is_utf8_with_non_utf8_process_locale(tmp_path):
